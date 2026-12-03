@@ -6,6 +6,7 @@ import {
 	MAX_WEB_SEARCHES,
 } from "../config/models";
 import { type SigwCaller, sigwAnthropicClient, sigwErrorMessage } from "./sigw";
+import { ToolInputRecorder } from "./tool-input-diagnostics";
 import {
 	countsTowardLimit,
 	FILES_REJECTED,
@@ -82,26 +83,29 @@ export async function chatWithAnthropic(
 	let answerFrom = 0;
 	let continuations = 0;
 	let toolCalls = 0;
+	// 道具の引数を読めずに失敗したとき、届いた引数を調べるため
+	const toolInputs = new ToolInputRecorder();
 	// 長い返答でも打ち切られないよう、ストリーミングで受けて最後にまとめる
-	const send = () =>
-		client.messages
-			.stream({
-				model: request.model,
-				max_tokens: request.maxTokens,
-				// 毎回同じ並びの会話を渡すので、最後のブロックまでを自動でキャッシュする
-				// (仕様: docs/spec/architecture.md「プロンプトキャッシュ」)
-				cache_control: { type: "ephemeral" },
-				...(tools.length > 0 ? { tools } : {}),
-				...(request.tools.length > 0 && toolCalls >= MAX_TOOL_CALLS
-					? { tool_choice: { type: "none" } }
-					: {}),
-				system: request.system.map((text) => ({ type: "text", text })),
-				messages,
-				...(request.effort !== null && isClaudeEffort(request.effort)
-					? { output_config: { effort: request.effort } }
-					: {}),
-			})
-			.finalMessage();
+	const send = () => {
+		const stream = client.messages.stream({
+			model: request.model,
+			max_tokens: request.maxTokens,
+			// 毎回同じ並びの会話を渡すので、最後のブロックまでを自動でキャッシュする
+			// (仕様: docs/spec/architecture.md「プロンプトキャッシュ」)
+			cache_control: { type: "ephemeral" },
+			...(tools.length > 0 ? { tools } : {}),
+			...(request.tools.length > 0 && toolCalls >= MAX_TOOL_CALLS
+				? { tool_choice: { type: "none" } }
+				: {}),
+			system: request.system.map((text) => ({ type: "text", text })),
+			messages,
+			...(request.effort !== null && isClaudeEffort(request.effort)
+				? { output_config: { effort: request.effort } }
+				: {}),
+		});
+		toolInputs.watch(stream);
+		return stream.finalMessage();
+	};
 	try {
 		while (responses.length < MAX_ROUNDS) {
 			let message: Anthropic.Message;
@@ -156,6 +160,9 @@ export async function chatWithAnthropic(
 			messages.push({ role: "user", content: results });
 		}
 	} catch (error) {
+		if (!(error instanceof Anthropic.APIError)) {
+			toolInputs.logLastRound();
+		}
 		throw toLlmError(error);
 	}
 
