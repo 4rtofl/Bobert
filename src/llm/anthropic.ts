@@ -274,14 +274,15 @@ function dropToolFiles(messages: Anthropic.MessageParam[]): boolean {
 
 /**
  * Bobertの道具を、Anthropicの形にする。
- * 入力は、生成されながら届くようにする(届いた入力は、道具の側で確かめる)。
+ * eager_input_streaming は付けない。付けると、入力はJSONとして確かめられないまま届き、
+ * 壊れた入力(最後の括弧が1つ多い、など)を、道具に渡す前にSDKが読んで、返答全体が失敗する。
+ * Bobertは入力を届き終わってから使うので、生成されながら届かなくても困らない
  */
 function toAnthropicTool(tool: ChatTool): Anthropic.Messages.ToolUnion {
 	return {
 		name: tool.name,
 		description: tool.description,
 		input_schema: tool.inputSchema,
-		eager_input_streaming: true,
 	};
 }
 
