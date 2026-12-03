@@ -295,7 +295,14 @@ export type StreamBlock =
 			citations?: ReturnType<typeof citation>[];
 	  }
 	| { type: "server_tool_use"; id: string; query: string }
-	| { type: "tool_use"; id: string; name: string; input?: unknown }
+	| {
+			type: "tool_use";
+			id: string;
+			name: string;
+			input?: unknown;
+			/** 引数のJSONとして、そのまま送る文字列(壊れたJSONを試すため)。あればinputより優先する */
+			rawInput?: string;
+	  }
 	| { type: "web_search_tool_result"; toolUseId: string; url: string };
 
 /** AnthropicのAPIの、ストリーミングの応答(SSE)。blocksは返答の中身 */
@@ -346,7 +353,7 @@ export function anthropicStreamOf(
 			start({ type: "tool_use", id: block.id, name: block.name, input: {} });
 			delta({
 				type: "input_json_delta",
-				partial_json: JSON.stringify(block.input ?? {}),
+				partial_json: block.rawInput ?? JSON.stringify(block.input ?? {}),
 			});
 		} else if (block.type === "server_tool_use") {
 			start({
