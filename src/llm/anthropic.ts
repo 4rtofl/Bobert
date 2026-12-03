@@ -410,12 +410,11 @@ export function toLlmError(error: unknown): LlmError {
 		);
 	}
 	if (!(error instanceof Anthropic.APIError)) {
-		// 応答の読み取りの失敗などは、エラーの文に返答の一部が入りうるので、名前だけを残す
 		return new LlmError(
 			"unknown",
 			null,
 			"unexpected error",
-			error instanceof Error ? error.name : typeof error,
+			unexpectedErrorDetail(error),
 		);
 	}
 	const status = error.status ?? null;
@@ -426,6 +425,72 @@ export function toLlmError(error: unknown): LlmError {
 			?.message,
 	);
 	return new LlmError(apiErrorKind(error), status, message, null, sigw);
+}
+
+/**
+ * SDKが決まった文で出す例外(応答の読み取りの失敗など)。文の先頭で見分け、捕まえた部分だけを残す。
+ * 捕まえた部分の後ろには、返答の一部(道具の引数のJSONなど)が続くことがあるので、残さない
+ */
+const SDK_ERROR_PATTERNS: readonly RegExp[] = [
+	/^stream ended without producing a (?:Message with role=assistant|content block with type=text)/,
+	/^stream has ended, this shouldn't happen/,
+	/^request ended without sending any chunks/,
+	/^Unexpected event order, got [a-z_]+ before receiving "message_stop"/,
+	/^Unable to parse tool parameter JSON from model/,
+	/^Failed to parse structured output/,
+	/^Cannot iterate over a consumed stream/,
+	/^Attempted to iterate over a response with no body/,
+];
+
+/** 文に返答の一部が入らない、プログラムの誤りの例外。これだけは、文をそのまま残す */
+const CODE_ERROR_NAMES = new Set(["TypeError", "RangeError", "ReferenceError"]);
+
+/**
+ * 予期しない例外の、原因の調査のための説明。
+ * 応答の読み取りの失敗などは、エラーの文に返答の一部が入りうるので、文は、SDKの決まった文と、
+ * プログラムの誤り(TypeErrorなど)のときだけ残す。ほかは名前と文の長さだけにする。
+ * 元の例外(cause)も同じ決まりで添え、どこで投げたかが分かるよう、呼び出し履歴の先頭の行を付ける
+ */
+export function unexpectedErrorDetail(error: unknown): string {
+	if (!(error instanceof Error)) {
+		return typeof error;
+	}
+	const parts = [safeErrorText(error)];
+	if (error.cause !== undefined) {
+		parts.push(
+			`cause: ${error.cause instanceof Error ? safeErrorText(error.cause) : typeof error.cause}`,
+		);
+	}
+	const origin = error.cause instanceof Error ? error.cause : error;
+	const frames = stackFrames(origin);
+	if (frames.length > 0) {
+		parts.push(`at ${frames.join(" < ")}`);
+	}
+	return parts.join(" | ").slice(0, 500);
+}
+
+/** 例外の名前と、残してよい文 */
+function safeErrorText(error: Error): string {
+	const known = SDK_ERROR_PATTERNS.map(
+		(pattern) => pattern.exec(error.message)?.[0],
+	).find((match) => match !== undefined);
+	if (known !== undefined) {
+		return `${error.name}: ${known}`;
+	}
+	if (CODE_ERROR_NAMES.has(error.name)) {
+		return `${error.name}: ${error.message.slice(0, 200)}`;
+	}
+	return `${error.name} (message: ${error.message.length} chars)`;
+}
+
+/** 呼び出し履歴の、先頭の2行(関数名とファイルの位置) */
+function stackFrames(error: Error): string[] {
+	return (error.stack ?? "")
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line.startsWith("at "))
+		.slice(0, 2)
+		.map((line) => line.slice(3));
 }
 
 /** APIのエラーの、失敗の種類 */
