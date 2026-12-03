@@ -117,7 +117,6 @@ describe("道具のやり取り(Anthropic)", () => {
 				name: "read_reply_chain",
 				description: "返信先を読む",
 				input_schema: { type: "object", properties: {} },
-				eager_input_streaming: true,
 			},
 		]);
 		expect(second.messages.slice(-2)).toMatchObject([
