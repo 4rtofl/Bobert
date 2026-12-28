@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WORKER_URL: https://bobert.4rna-y.workers.dev
+  WORKER_URL: https://bobert.4rtofl.workers.dev
 
 jobs:
   check:

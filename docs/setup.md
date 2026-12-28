@@ -53,7 +53,7 @@
 2. 次のとおりに埋める。
    - **GitHub App name:** GitHub全体で重ならない名前。利用者が連携するときの画面に出る
    - **Homepage URL:** `https://github.com/4rtoflow/Bobert`
-   - **Redirect URI:** `https://bobert.4rna-y.workers.dev/oauth/github/callback`。ワイルドカード(wildcard matching)はOFF。2026-08-03から、この欄の名前は「Callback URL」ではなくなっている。開発用の環境でも使うなら、開発用のWorkerのURLの同じパスも足す(10個まで登録できる)
+   - **Redirect URI:** `https://bobert.4rtofl.workers.dev/oauth/github/callback`。ワイルドカード(wildcard matching)はOFF。2026-08-03から、この欄の名前は「Callback URL」ではなくなっている。開発用の環境でも使うなら、開発用のWorkerのURLの同じパスも足す(10個まで登録できる)
    - **Expire user authorization tokens:** ON(トークンが8時間で切れ、Bobertが更新する)
    - **Request user authorization (OAuth) during installation:** ON(リポジトリを選んだ後、そのまま連携まで進む)。「Setup URL」は空のまま
    - **Enable Device Flow:** OFF
