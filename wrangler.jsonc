@@ -179,8 +179,8 @@
 				{
 					"binding": "DB",
 					"database_name": "bobert",
-					// 北米東部(enam)に作成(2026-10-29)
-					"database_id": "f31cbdb4-5ca6-4c1f-8c46-e308030e5f52",
+					// 北米東部(enam)に作成(2026-12-28。Org用のCloudflareアカウントに作り直し、中身を写した)
+					"database_id": "a8d2be83-1789-48e1-b90a-7f177d03c194",
 					"migrations_dir": "migrations"
 				}
 			],
